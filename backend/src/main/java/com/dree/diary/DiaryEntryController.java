@@ -56,4 +56,29 @@ public class DiaryEntryController {
 
     public record DiaryEntry(String date, String body) {}
     public record SaveEntry(String body) {}
+
+    @GetMapping
+    public java.util.List<DiarySummary> list(
+            @RequestParam(name = "q", defaultValue = "") String query) {
+        String keyword = query.strip();
+
+        return jdbc.query("""
+        SELECT entry_date, substr(body, 1, 80) AS preview
+        FROM diary_entry
+        WHERE ? = '' OR instr(body, ?) > 0
+        ORDER BY entry_date DESC
+        """, (row, index) -> new DiarySummary(
+                row.getString("entry_date"),
+                row.getString("preview")
+        ), keyword, keyword);
+    }
+
+    @DeleteMapping("/{date}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date) {
+        jdbc.update("DELETE FROM diary_entry WHERE entry_date = ?", date.toString());
+    }
+    public record DiarySummary(String date, String preview) {}
 }
